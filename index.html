@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FirmaPDF · Firma documentos en tu navegador</title>
+<meta name="description" content="Firma PDFs directamente en tu navegador. Nada se sube a servidores.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    <span>Firma<b>PDF</b></span>
+  </div>
+
+  <div class="tb-group">
+    <button class="icon-btn" id="btnUndo" title="Deshacer (Ctrl+Z)" disabled>↶</button>
+    <button class="icon-btn" id="btnRedo" title="Rehacer (Ctrl+Y)" disabled>↷</button>
+  </div>
+
+  <div class="tb-group">
+    <button class="icon-btn" id="btnPrev" title="Página anterior" disabled>‹</button>
+    <span class="page-ind"><input id="pageInput" type="number" min="1" value="1" disabled aria-label="Número de página"><span>/</span><span id="pageTotal">0</span></span>
+    <button class="icon-btn" id="btnNext" title="Página siguiente" disabled>›</button>
+  </div>
+
+  <div class="tb-group">
+    <button class="icon-btn" id="btnZoomOut" title="Alejar" disabled>−</button>
+    <span class="zoom-label" id="zoomLabel">100%</span>
+    <button class="icon-btn" id="btnZoomIn" title="Acercar" disabled>+</button>
+    <button class="icon-btn" id="btnFit" title="Ajustar al ancho" disabled>⤢</button>
+  </div>
+
+  <div class="spacer"></div>
+  <button class="btn ghost" id="btnReset" disabled>Nuevo documento</button>
+  <button class="btn primary" id="btnConfirm" disabled>Confirmar y firmar</button>
+</header>
+
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+
+    <section class="sec">
+      <h3><i>1</i>Documento</h3>
+      <label class="drop" id="pdfDrop" tabindex="0">
+        <input type="file" id="pdfInput" accept="application/pdf,.pdf" hidden>
+        <strong>Sube tu PDF</strong>
+        <span>o arrástralo aquí</span>
+      </label>
+      <div class="docinfo" id="docInfo" hidden>
+        <b id="docName"></b>
+        <span id="docMeta"></span>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h3><i>2</i>Tu firma</h3>
+      <label class="drop" id="sigDrop" tabindex="0">
+        <input type="file" id="sigInput" accept="image/png,image/jpeg,.png,.jpg,.jpeg" hidden>
+        <strong>Sube una imagen de tu firma</strong>
+        <span>PNG, JPG o JPEG · el fondo se quita solo</span>
+      </label>
+
+      <div id="sigPanel" hidden>
+        <div class="sig-preview checker">
+          <img id="sigPreviewImg" alt="Firma procesada" draggable="true">
+        </div>
+        <p class="hint">Arrastra la firma sobre una página o usa el botón.</p>
+        <p class="warn" id="sigWarn" hidden>No se detectaron trazos. Baja el umbral o usa una foto con más contraste.</p>
+
+        <label class="field">Limpieza de fondo <output id="valThr">30</output>
+          <input type="range" id="optThreshold" min="0" max="100" value="30">
+        </label>
+        <label class="field">Nitidez <output id="valSharp">35</output>
+          <input type="range" id="optSharpen" min="0" max="100" value="35">
+        </label>
+        <div class="field">Color de tinta
+          <div class="chips">
+            <label class="chip"><input type="radio" name="ink" value="original" checked><span>Original</span></label>
+            <label class="chip"><input type="radio" name="ink" value="black"><span>Negro</span></label>
+            <label class="chip"><input type="radio" name="ink" value="blue"><span>Azul</span></label>
+          </div>
+        </div>
+
+        <button class="btn primary block" id="btnAddSig" disabled>Añadir a la página 1</button>
+        <div class="row">
+          <button class="btn ghost small" id="btnChangeSig">Cambiar firma</button>
+          <button class="btn ghost small" id="btnRemoveSig">Quitar</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h3><i>3</i>Ajustes de la firma</h3>
+      <p class="hint" id="adjustLabel">Valores para nuevas firmas</p>
+      <label class="field">Tamaño <output id="valSize">25%</output>
+        <input type="range" id="rngSize" min="5" max="80" value="25">
+      </label>
+      <label class="field">Orientación <output id="valRot">0°</output>
+        <input type="range" id="rngRot" min="-180" max="180" value="0">
+      </label>
+      <div class="row">
+        <button class="btn ghost small" id="btnReplaceSig" disabled>Usar firma actual</button>
+        <button class="btn danger small" id="btnDeleteSig" disabled>Eliminar</button>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h3><i>4</i>Firmas colocadas <span class="badge" id="sigCount">0</span></h3>
+      <button class="btn ghost block" id="btnClearAll" disabled>Eliminar todas las firmas</button>
+    </section>
+
+    <p class="privacy">Todo se procesa en tu navegador. Ni el PDF ni la firma se envían a ningún servidor.</p>
+  </aside>
+
+  <main class="viewer" id="viewer">
+    <div class="empty" id="emptyState">
+      <label class="drop big" id="pdfDrop2" tabindex="0">
+        <input type="file" id="pdfInput2" accept="application/pdf,.pdf" hidden>
+        <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 17v-6"/><path d="m9.5 13.5 2.5-2.5 2.5 2.5"/></svg>
+        <strong>Arrastra un PDF aquí</strong>
+        <span>o haz clic para seleccionarlo</span>
+      </label>
+    </div>
+    <div id="pages"></div>
+  </main>
+</div>
+
+<!-- Vista previa del resultado -->
+<div class="modal" id="modal" aria-hidden="true">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><h2>Vista previa del documento firmado</h2><p>Así quedará el PDF. Tu archivo original no se modifica.</p></div>
+      <button class="icon-btn" id="btnCloseModal" title="Cerrar">✕</button>
+    </div>
+    <div class="modal-body" id="previewScroll"><div id="previewPages"></div></div>
+    <div class="modal-foot">
+      <button class="btn ghost" id="btnBack">Volver a editar</button>
+      <button class="btn primary" id="btnDownload">Descargar PDF firmado</button>
+    </div>
+  </div>
+</div>
+
+<div class="busy" id="busy"><div class="spinner"></div><span id="busyMsg">Procesando…</span></div>
+<div class="toasts" id="toasts"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
